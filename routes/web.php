@@ -161,6 +161,7 @@ Route::prefix('admin')
     ->group(function () {
         Route::get('/fraud-settings', [FraudSettingController::class, 'index'])->name('fraud.index');
         Route::post('/fraud-settings/update', [FraudSettingController::class, 'update'])->name('fraud.update');
+        Route::post('/fraud-settings/check-connection', [FraudSettingController::class, 'checkConnection'])->name('fraud.check_connection');
         
         // Order Restriction Settings
         Route::get('/order-restriction-settings', [App\Http\Controllers\Admin\OrderRestrictionSettingController::class, 'index'])->name('order.restriction.setting.index');

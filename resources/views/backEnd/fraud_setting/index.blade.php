@@ -140,17 +140,16 @@
             <div class="fraud-header-card d-flex flex-wrap justify-content-between align-items-center">
                 <div class="d-flex align-items-center mb-3 mb-md-0">
                     <div class="bg-white p-2 rounded-circle me-3 shadow-sm d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
-                        <img src="{{ asset('public/frontEnd/images/creativedesignbd.png') }}" 
-                             alt="Logo" style="max-width: 100%; height: auto;">
+                        <i class="fe-shield text-primary" style="font-size: 28px;"></i>
                     </div>
                     <div>
-                        <h2 class="mb-1 text-white fw-bold">Creative Design</h2>
-                        <p class="mb-0 text-white-50 small">Secure API Configuration Panel</p>
+                        <h2 class="mb-1 text-white fw-bold">BD Courier</h2>
+                        <p class="mb-0 text-white-50 small">Courier Fraud & Parcel History Check API (api.bdcourier.com)</p>
                     </div>
                 </div>
                 
-                <a href="https://www.creativedesign.com.bd/login" target="_blank" class="btn btn-light text-primary fw-bold px-4 py-2 rounded-pill shadow-sm">
-                    <i class="fe-globe me-2"></i> Visit Website
+                <a href="https://bdcourier.com" target="_blank" class="btn btn-light text-primary fw-bold px-4 py-2 rounded-pill shadow-sm">
+                    <i class="fe-globe me-2"></i> Visit BD Courier
                 </a>
             </div>
         </div>
@@ -192,26 +191,32 @@
                         @csrf
                         
                         <div class="mb-4">
-                            <label class="form-label fw-bold text-dark mb-2">Fraud API Key <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold text-dark mb-2">BD Courier API Key <span class="text-danger">*</span></label>
                             
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="fe-key text-muted"></i></span>
-                                <input type="text" name="fraud_api_key" 
+                                <input type="text" name="fraud_api_key" id="fraud_api_key_input"
                                        class="form-control form-control-lg-custom border-start-0" 
-                                       placeholder="Enter your Fraud API Key here"
+                                       placeholder="Enter your BD Courier Bearer API Key"
                                        value="{{ old('fraud_api_key', $data->fraud_api_key ?? '') }}"
                                        required>
                             </div>
                             <small class="text-muted mt-2 d-block">
-                                <i class="fe-shield me-1"></i> এই কি (Key) ফ্রড চেকিং API-এর জন্য ব্যবহৃত হবে।
+                                <i class="fe-shield me-1"></i> এই API Key টি <code>api.bdcourier.com/courier-check</code> এ Bearer Token হিসেবে ব্যবহৃত হবে।
                             </small>
                         </div>
 
-
-                        <button type="submit" class="btn btn-primary btn-save w-100 text-white rounded-pill">
-                            <i class="fe-save me-2"></i> সেটিংস আপডেট করুন
-                        </button>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-save flex-grow-1 text-white rounded-pill">
+                                <i class="fe-save me-2"></i> সেটিংস আপডেট করুন
+                            </button>
+                            <button type="button" id="btnCheckBdCourierConn" class="btn btn-outline-primary rounded-pill px-3 fw-bold">
+                                <i class="fe-activity me-1"></i> টেস্ট কানেকশন
+                            </button>
+                        </div>
                     </form>
+
+                    <div id="bdCourierConnResult" class="mt-3" style="display:none;"></div>
 
                     <div class="mt-4 p-3 bg-light rounded border border-light">
                         <div class="d-flex">
@@ -229,48 +234,41 @@
         <div class="col-lg-6">
             <div class="ms-lg-3">
                 <h5 class="mb-4 fw-bold text-dark px-2 border-start border-4 border-primary">
-                    &nbsp;কিভাবে API Key পাবেন?
+                    &nbsp;BD Courier API কিভাবে সেটআপ করবেন?
                 </h5>
 
                 <div class="timeline mt-2">
                     <div class="timeline-item">
                         <div class="timeline-badge"></div>
                         <div class="timeline-content ms-3">
-                            <h6>১. রেজিস্ট্রেশন ও লগইন</h6>
-                            <p>প্রথমে <a href="https://www.creativedesign.com.bd" target="_blank" class="fw-bold text-primary text-decoration-none">Creativedesign.com.bd</a> -এ একটি অ্যাকাউন্ট তৈরি করুন এবং লগইন করুন।</p>
+                            <h6>১. BD Courier অ্যাকাউন্টে লগইন</h6>
+                            <p>প্রথমে <a href="https://bdcourier.com" target="_blank" class="fw-bold text-primary text-decoration-none">bdcourier.com</a> -এ লগইন করে আপনার ড্যাশবোর্ডে যান।</p>
                         </div>
                     </div>
 
                     <div class="timeline-item">
                         <div class="timeline-badge"></div>
                         <div class="timeline-content ms-3">
-                            <h6>২. ফ্রড সার্ভিস প্যানেল</h6>
-                            <p>ইউজার প্যানেল থেকে <strong>Developer API</strong> সেকশনে যান এবং <strong>Generate New API Key</strong> বাটনে ক্লিক করুন।</p>
+                            <h6>২. API Key সংগ্রহ</h6>
+                            <p>ড্যাশবোর্ডের <strong>API / Developer</strong> সেকশন থেকে আপনার Bearer API Key কপি করুন।</p>
                         </div>
                     </div>
 
                     <div class="timeline-item">
                         <div class="timeline-badge"></div>
                         <div class="timeline-content ms-3">
-                            <h6>৩. পারমিশন সেটআপ</h6>
-                            <p>API-এর জন্য প্রয়োজনীয় <strong>Read/Write</strong> পারমিশন গুলো সঠিকভাবে টিক দিন।</p>
+                            <h6>৩. Key সেভ ও টেস্ট করুন</h6>
+                            <p>বামের ফর্মে API Key দিয়ে <strong>সেটিংস আপডেট করুন</strong> এবং <strong>টেস্ট কানেকশন</strong> বাটনে ক্লিক করে আপনার প্ল্যান ও কানেকশন যাচাই করুন।</p>
                         </div>
                     </div>
 
                     <div class="timeline-item">
                         <div class="timeline-badge"></div>
                         <div class="timeline-content ms-3">
-                            <h6>৪. নিরাপত্তা (IP Lock)</h6>
-                            <p>আপনার সার্ভারের IP দিয়ে <strong>IP Lock</strong> সক্রিয় করুন যাতে আপনার Key অন্য কেউ ব্যবহার করতে না পারে।</p>
+                            <h6>৪. সাপোর্টেড কুরিয়ারসমূহ</h6>
+                            <p>Pathao, SteadFast, RedX, PaperFly, ParcelDex, CourrierFast ও CarryBee এর ডেলিভারি রেকর্ড এবং কাস্টমার রিপোর্ট দেখাবে।</p>
                         </div>
                     </div>
-                </div>
-
-                <div class="mt-2 ms-4 ps-2">
-                    <a href="https://www.creativedesign.com.bd/user/api-documentation" target="_blank" 
-                       class="btn btn-outline-primary btn-sm rounded-pill px-4">
-                        <i class="fe-book-open me-1"></i> ডকুমেন্টেশন দেখুন
-                    </a>
                 </div>
             </div>
         </div>
@@ -278,4 +276,59 @@
     </div>
 </div> 
 
+@endsection
+
+@section('script')
+<script>
+document.getElementById('btnCheckBdCourierConn')?.addEventListener('click', function() {
+    var btn = this;
+    var apiKey = document.getElementById('fraud_api_key_input').value.trim();
+    var box = document.getElementById('bdCourierConnResult');
+    if (!apiKey) {
+        alert('প্রথমে BD Courier API Key দিন।');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fe-loader"></i> Checking...';
+    box.style.display = 'none';
+
+    fetch('{{ route("admin.fraud.check_connection") }}', {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ api_key: apiKey })
+    })
+    .then(r => r.json())
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fe-activity me-1"></i> টেস্ট কানেকশন';
+        box.style.display = 'block';
+
+        if (res.status === 'success') {
+            var planHtml = '';
+            if (res.plan) {
+                planHtml = '<div class="mt-2 small">'
+                    + '<strong>Plan:</strong> ' + (res.plan.plan_name || 'N/A')
+                    + ' | <strong>Status:</strong> ' + (res.plan.status || 'N/A')
+                    + '<br><strong>Remaining Paid Calls:</strong> ' + (res.plan.remaining_paid_calls ?? 0)
+                    + ' | <strong>Remaining Free Calls:</strong> ' + (res.plan.remaining_free_calls ?? 0)
+                    + '</div>';
+            }
+            box.innerHTML = '<div class="alert alert-success mb-0"><strong><i class="fe-check-circle me-1"></i> ' + (res.message || 'Connected!') + '</strong>' + planHtml + '</div>';
+        } else {
+            box.innerHTML = '<div class="alert alert-danger mb-0"><strong><i class="fe-x-circle me-1"></i> ' + (res.message || 'Connection failed') + '</strong></div>';
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fe-activity me-1"></i> টেস্ট কানেকশন';
+        box.style.display = 'block';
+        box.innerHTML = '<div class="alert alert-danger mb-0">নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।</div>';
+    });
+});
+</script>
 @endsection

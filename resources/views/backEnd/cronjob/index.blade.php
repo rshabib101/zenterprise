@@ -297,7 +297,7 @@
 </div>
 @endsection
 
-@section('js')
+@section('script')
 <script>
 (function() {
     const csrfToken = '{{ csrf_token() }}';
@@ -337,7 +337,7 @@
                     'Accept': 'application/json',
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ frequency_minutes: freq, order_limit: lim })
+                body: JSON.stringify({ frequency_minutes: Number(freq), order_limit: Number(lim) })
             })
             .then(r => r.json())
             .then(function(data) {

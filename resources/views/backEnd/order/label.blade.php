@@ -6,7 +6,7 @@
     <style>
         * { margin:0; padding:0; box-sizing:border-box; }
 
-        @page { size: A4 portrait; margin: 6mm 6mm; }
+        @page { size: 75mm 100mm; margin: 0; }
 
         body {
             background: #c8c8c8;
@@ -23,81 +23,78 @@
             border: none; cursor: pointer; font-size: 14px; border-radius: 4px; font-weight: 600;
         }
 
-        /* A4 page: 2 col × 4 row = 8 labels */
-        .a4-page {
+        /* Single 75mm x 100mm sticker wrapper */
+        .sticker-page {
             background: #fff;
-            width: 794px; min-height: 1120px;
-            margin: 18px auto; padding: 5px;
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: repeat(4, 1fr);
-            gap: 5px;
-            border: 1px solid #999;
+            width: 75mm;
+            height: 100mm;
+            margin: 16px auto;
+            padding: 2mm;
             box-shadow: 0 2px 12px rgba(0,0,0,.2);
         }
 
         /* Single label */
         .label {
+            width: 100%;
+            height: 100%;
             border: 1.5px solid #222;
             display: flex; flex-direction: column;
-            overflow: hidden; font-size: 11px; position: relative;
-        }
-        .label.empty {
-            border: 1px dashed #ccc;
-            background: repeating-linear-gradient(45deg,#f9f9f9,#f9f9f9 5px,#f0f0f0 5px,#f0f0f0 10px);
+            overflow: hidden; font-size: 10.5px; position: relative;
+            background: #fff;
         }
 
         /* Top bar — FROM + Invoice */
         .lbl-top {
             background: #1a1a1a; color: #fff;
-            padding: 5px 8px;
+            padding: 5px 7px;
             display: flex; justify-content: space-between; align-items: center;
             flex-shrink: 0;
+            gap: 6px;
         }
-        .from-tag  { font-size:8px; text-transform:uppercase; letter-spacing:1px; color:#aaa; line-height:1; }
-        .from-name { font-size:12px; font-weight:700; letter-spacing:.5px; }
-        .from-cont { font-size:9px; color:#ccc; margin-top:1px; }
-        .inv-block { text-align:right; }
-        .inv-tag   { font-size:8px; color:#aaa; text-transform:uppercase; letter-spacing:1px; }
-        .inv-num   { font-size:13px; font-weight:700; color:#fff; }
+        .from-tag  { font-size:7.5px; text-transform:uppercase; letter-spacing:1px; color:#aaa; line-height:1; }
+        .from-name { font-size:11px; font-weight:700; letter-spacing:.3px; }
+        .from-cont { font-size:8.5px; color:#ccc; margin-top:1px; }
+        .inv-block { text-align:right; flex-shrink:0; }
+        .inv-tag   { font-size:7.5px; color:#aaa; text-transform:uppercase; letter-spacing:1px; }
+        .inv-num   { font-size:12px; font-weight:700; color:#fff; }
         .inv-date  { font-size:8px; color:#bbb; margin-top:1px; }
 
         /* TO section */
-        .lbl-to { padding:7px 8px 5px; flex:1; border-bottom:1px dashed #bbb; }
-        .to-tag  { font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:1.5px; color:#888; margin-bottom:3px; }
-        .to-name { font-size:17px; font-weight:800; color:#000; line-height:1.1; }
-        .to-phone{ font-size:13px; font-weight:700; color:#111; margin-top:3px; }
-        .to-addr { font-size:10.5px; color:#333; margin-top:3px; line-height:1.4; }
+        .lbl-to { padding:7px 8px 6px; flex:1; border-bottom:1px dashed #bbb; overflow:hidden; }
+        .to-tag  { font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:1.2px; color:#888; margin-bottom:3px; }
+        .to-name { font-size:15px; font-weight:800; color:#000; line-height:1.15; }
+        .to-phone{ font-size:12.5px; font-weight:700; color:#111; margin-top:3px; }
+        .to-addr { font-size:10px; color:#333; margin-top:3px; line-height:1.35; }
 
         /* Products */
         .lbl-prods {
-            padding: 4px 8px; border-bottom: 1px dashed #bbb;
+            padding: 5px 8px; border-bottom: 1px dashed #bbb;
             flex-shrink: 0;
         }
-        .prod-row  { display:flex; align-items:center; gap:5px; margin-bottom:3px; }
+        .prod-row  { display:flex; align-items:center; gap:5px; margin-bottom:4px; }
         .prod-row:last-child { margin-bottom:0; }
-        .prod-img  { width:36px; height:36px; object-fit:cover; border:1px solid #ddd; border-radius:2px; flex-shrink:0; background:#f5f5f5; }
-        .prod-ph   { width:36px; height:36px; border:1px solid #ddd; border-radius:2px; flex-shrink:0; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:14px; }
-        .prod-info { flex:1; font-size:9.5px; line-height:1.4; }
-        .prod-name { font-weight:700; font-size:10px; }
+        .prod-img  { width:32px; height:32px; object-fit:cover; border:1px solid #ddd; border-radius:2px; flex-shrink:0; background:#f5f5f5; }
+        .prod-ph   { width:32px; height:32px; border:1px solid #ddd; border-radius:2px; flex-shrink:0; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:13px; }
+        .prod-info { flex:1; font-size:9px; line-height:1.35; min-width:0; }
+        .prod-name { font-weight:700; font-size:9.5px; }
         .prod-meta { display:flex; gap:4px; flex-wrap:wrap; margin-top:2px; }
-        .badge-sz  { background:#e8f0fe; border:1px solid #b3c6f7; color:#1a56db; font-size:8.5px; padding:0 4px; border-radius:2px; }
-        .badge-cl  { background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-size:8.5px; padding:0 4px; border-radius:2px; }
-        .badge-qty { background:#d1fae5; border:1px solid #6ee7b7; color:#065f46; font-size:8.5px; padding:0 4px; border-radius:2px; font-weight:700; }
+        .badge-sz  { background:#e8f0fe; border:1px solid #b3c6f7; color:#1a56db; font-size:8px; padding:0 4px; border-radius:2px; }
+        .badge-cl  { background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-size:8px; padding:0 4px; border-radius:2px; }
+        .badge-qty { background:#d1fae5; border:1px solid #6ee7b7; color:#065f46; font-size:8px; padding:0 4px; border-radius:2px; font-weight:700; }
 
         /* Bottom bar */
         .lbl-bottom { display:flex; align-items:stretch; flex-shrink:0; }
-        .lbl-courier { flex:1; padding:5px 8px; border-right:1px solid #eee; font-size:9px; }
-        .c-tag  { font-size:7.5px; text-transform:uppercase; letter-spacing:1px; color:#999; margin-bottom:2px; }
-        .c-name { font-size:11px; font-weight:700; }
+        .lbl-courier { flex:1; padding:5px 7px; border-right:1px solid #eee; font-size:8.5px; }
+        .c-tag  { font-size:7px; text-transform:uppercase; letter-spacing:1px; color:#999; margin-bottom:2px; }
+        .c-name { font-size:10.5px; font-weight:700; }
         .c-name.steadfast { color:#1a56db; }
         .c-name.pathao    { color:#0891b2; }
         .c-name.redx      { color:#d97706; }
         .c-name.none      { color:#bbb; }
-        .c-id   { font-size:8.5px; color:#555; margin-top:1px; word-break:break-all; }
-        .lbl-amount { width:90px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:5px 6px; background:#f5f5f5; }
+        .c-id   { font-size:8px; color:#555; margin-top:1px; word-break:break-all; }
+        .lbl-amount { width:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:5px 4px; background:#f5f5f5; }
         .a-tag  { font-size:7.5px; text-transform:uppercase; letter-spacing:1px; color:#888; }
-        .a-val  { font-size:14px; font-weight:800; color:#000; line-height:1.1; }
+        .a-val  { font-size:13px; font-weight:800; color:#000; line-height:1.1; }
         .a-qty  { font-size:8.5px; color:#777; margin-top:1px; }
 
         /* COD ribbon */
@@ -112,16 +109,26 @@
 
         /* Print */
         @media print {
-            body { background:#fff !important; }
-            .no-print { display:none !important; }
-            .a4-page {
-                width:100% !important; min-height:unset !important;
-                height:calc(297mm - 12mm) !important;
-                margin:0 !important; padding:0 !important;
-                border:none !important; box-shadow:none !important; gap:3px !important;
-                page-break-after:always; break-after:page;
+            html, body {
+                background:#fff !important;
+                width:75mm;
+                margin:0 !important;
+                padding:0 !important;
             }
-            .a4-page:last-child { page-break-after:avoid; break-after:avoid; }
+            .no-print { display:none !important; }
+            .sticker-page {
+                width:75mm !important;
+                height:99.5mm !important;
+                margin:0 !important;
+                padding:1.5mm !important;
+                box-shadow:none !important;
+                page-break-after:always;
+                break-after:page;
+            }
+            .sticker-page:last-child {
+                page-break-after:avoid;
+                break-after:avoid;
+            }
             .label { border:1px solid #333 !important; }
             .prod-img, .prod-ph, .badge-sz, .badge-cl, .badge-qty,
             .lbl-top, .cod-ribbon, .lbl-amount {
@@ -137,10 +144,8 @@
     <button onclick="window.print()">🖨 &nbsp;Print Labels</button>
 </div>
 
-@foreach($orders->chunk(8) as $chunk)
-<div class="a4-page">
-
-    @foreach($chunk as $order)
+@foreach($orders as $order)
+<div class="sticker-page">
     @php
         $totalQty  = $order->orderdetails->sum('qty');
         $payMethod = strtolower($order->payment_gateway ?? ($order->payment ? $order->payment->payment_method : ''));
@@ -160,7 +165,7 @@
                 <div class="from-name">{{ $generalsetting->name }}</div>
                 <div class="from-cont">
                     {{ $contact->phone ?? '' }}
-                    @if($contact->address) &middot; {{ Str::limit($contact->address,35) }}@endif
+                    @if($contact->address) &middot; {{ Str::limit($contact->address,30) }}@endif
                 </div>
             </div>
             <div class="inv-block">
@@ -207,7 +212,7 @@
                     <div class="prod-ph">&#128230;</div>
                 @endif
                 <div class="prod-info">
-                    <div class="prod-name">{{ Str::limit($item->product_name, 38) }}</div>
+                    <div class="prod-name">{{ Str::limit($item->product_name, 32) }}</div>
                     <div class="prod-meta">
                         @if($sz)<span class="badge-sz">Sz: {{ $sz }}</span>@endif
                         @if($cl)<span class="badge-cl">{{ $cl }}</span>@endif
@@ -218,7 +223,7 @@
             @endforeach
         </div>
 
-        {{-- Bottom: Courier + Amount --}}
+        {{-- Bottom: Courier + Qty (Price Hidden) --}}
         <div class="lbl-bottom">
             <div class="lbl-courier">
                 <div class="c-tag">&#128666; Courier</div>
@@ -236,19 +241,13 @@
                 @endif
             </div>
             <div class="lbl-amount">
-                <div class="a-tag">Total</div>
-                <div class="a-val">&#2547;{{ number_format($order->amount,0) }}</div>
-                <div class="a-qty">{{ $totalQty }} {{ $totalQty>1?'pcs':'pc' }}</div>
+                <div class="a-tag">Qty</div>
+                <div class="a-val">{{ $totalQty }}</div>
+                <div class="a-qty">{{ $totalQty>1?'pcs':'pc' }}</div>
             </div>
         </div>
 
     </div>
-    @endforeach
-
-    @for($i = $chunk->count(); $i < 8; $i++)
-    <div class="label empty"></div>
-    @endfor
-
 </div>
 @endforeach
 

@@ -109,20 +109,24 @@ class OrderController extends Controller
             return response()->json(['status' => 'failed', 'message' => 'Fraud API Key missing']);
         }
 
-        $apiUrl = "https://www.creativedesign.com.bd/api/v1/check-fraud";
+        $apiUrl = "https://api.bdcourier.com/courier-check";
+        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $mobile);
+        if (str_starts_with($cleanPhone, '880') && strlen($cleanPhone) === 13) {
+            $cleanPhone = substr($cleanPhone, 2);
+        }
 
         try {
-            // Manual check-এর মতোই same API call (timeout ছাড়া)
-            $response = Http::withHeaders([
-                'x-api-key'    => $apiKey,
-                'Content-Type' => 'application/json'
+            $response = Http::timeout(15)->withHeaders([
+                'Authorization' => 'Bearer ' . trim($apiKey),
+                'Content-Type'  => 'application/json',
+                'Accept'        => 'application/json',
             ])->post($apiUrl, [
-                'phone' => $mobile,
+                'phone' => $cleanPhone,
             ]);
 
             $res = $response->json();
 
-            if (isset($res['status']) && $res['status'] === 'success') {
+            if ($response->successful() && isset($res['status']) && $res['status'] === 'success') {
                 
                 // ⭐ মূল পরিবর্তন: শুধুমাত্র একটি অর্ডার নয়, এই মোবাইল নাম্বারের সব অর্ডার খুঁজে বের করা
                 $orders = Order::whereHas('shipping', function ($q) use ($mobile) {
@@ -135,11 +139,7 @@ class OrderController extends Controller
 
                 // সব অর্ডারে লুপ চালিয়ে ডাটা আপডেট করা
                 foreach ($orders as $order) {
-                    
-                    if (isset($res['is_fraud']) && $res['is_fraud'] === true) {
-                        $order->fraud_rate = 0; 
-                    } 
-                    elseif (isset($res['data'])) {
+                    if (isset($res['data'])) {
                         $cData = $res['data'];
 
                         $order->pathao_success = isset($cData['pathao']['success_parcel']) ? $cData['pathao']['success_parcel'] : 0;
@@ -154,10 +154,10 @@ class OrderController extends Controller
                         $order->steadfast_cancel  = isset($cData['steadfast']['cancelled_parcel']) ? $cData['steadfast']['cancelled_parcel'] : 0;
                         $order->steadfast_rate    = isset($cData['steadfast']['success_ratio']) ? $cData['steadfast']['success_ratio'] : 0;
 
-                        if(isset($cData['summary'])) {
-                             $order->fraud_success = isset($cData['summary']['success_parcel']) ? $cData['summary']['success_parcel'] : 0;
-                             $order->fraud_cancel  = isset($cData['summary']['cancelled_parcel']) ? $cData['summary']['cancelled_parcel'] : 0;
-                             $order->fraud_rate    = isset($cData['summary']['success_ratio']) ? $cData['summary']['success_ratio'] : 0;
+                        if (isset($cData['summary'])) {
+                            $order->fraud_success = isset($cData['summary']['success_parcel']) ? $cData['summary']['success_parcel'] : 0;
+                            $order->fraud_cancel  = isset($cData['summary']['cancelled_parcel']) ? $cData['summary']['cancelled_parcel'] : 0;
+                            $order->fraud_rate    = isset($cData['summary']['success_ratio']) ? $cData['summary']['success_ratio'] : 0;
                         }
                     }
                     $order->save();
@@ -169,13 +169,13 @@ class OrderController extends Controller
                 ]);
             } else {
                 return response()->json([
-                    'status' => 'failed', 
-                    'message' => isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে'
+                    'status'  => 'failed',
+                    'message' => isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে (HTTP ' . $response->status() . ')'
                 ]);
             }
         } catch (\Exception $e) {
             return response()->json([
-                'status' => 'error', 
+                'status'  => 'error',
                 'message' => 'API Error: ' . $e->getMessage()
             ]);
         }
@@ -202,33 +202,30 @@ class OrderController extends Controller
             return back()->with('error', 'Fraud API Key সেটিংস প্যানেলে সেট করা নেই');
         }
 
-        $apiUrl = "https://www.creativedesign.com.bd/api/v1/check-fraud";
+        $apiUrl = "https://api.bdcourier.com/courier-check";
+        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $mobile);
+        if (str_starts_with($cleanPhone, '880') && strlen($cleanPhone) === 13) {
+            $cleanPhone = substr($cleanPhone, 2);
+        }
 
         try {
-            $response = Http::withHeaders([
-                'x-api-key'    => $apiKey,
-                'Content-Type' => 'application/json'
+            $response = Http::timeout(15)->withHeaders([
+                'Authorization' => 'Bearer ' . trim($apiKey),
+                'Content-Type'  => 'application/json',
+                'Accept'        => 'application/json',
             ])->post($apiUrl, [
-                'phone' => $mobile,
+                'phone' => $cleanPhone,
             ]);
 
             $res = $response->json();
 
-            if (isset($res['status']) && $res['status'] === 'success') {
-                
-                if (isset($res['is_fraud']) && $res['is_fraud'] === true) {
-                    $data = [
-                        'is_fraud' => true,
-                        'message'  => $res['message']
-                    ];
-                } else {
-                    $data = isset($res['data']) ? $res['data'] : [];
-                }
-                
-                return view('backEnd.fraud.manual_check', compact('mobile', 'data'));
+            if ($response->successful() && isset($res['status']) && $res['status'] === 'success') {
+                $data    = isset($res['data']) ? $res['data'] : [];
+                $reports = isset($res['reports']) ? $res['reports'] : [];
 
+                return view('backEnd.fraud.manual_check', compact('mobile', 'data', 'reports'));
             } else {
-                return back()->with('error', isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে');
+                return back()->with('error', isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে (HTTP ' . $response->status() . ')');
             }
         } catch (\Exception $e) {
             return back()->with('error', 'API Error: ' . $e->getMessage());
@@ -737,32 +734,52 @@ class OrderController extends Controller
                 // Clean up URL - remove trailing slashes and /aladdin if present
                 $baseUrl = rtrim($pathao_info->url, '/');
                 $baseUrl = preg_replace('#/aladdin/?$#', '', $baseUrl);
-                
+
+                $recipientPhone = $order->shipping ? preg_replace('/[^0-9]/', '', (string) $order->shipping->phone) : '';
+                if (str_starts_with($recipientPhone, '880') && strlen($recipientPhone) === 13) {
+                    $recipientPhone = substr($recipientPhone, 2);
+                }
+
+                $recipientAddress = $order->shipping ? trim((string) $order->shipping->address) : '';
+                if (!empty($order->shipping->area) && stripos($recipientAddress, $order->shipping->area) === false) {
+                    $recipientAddress = trim($recipientAddress . ', ' . $order->shipping->area, ', ');
+                }
+
+                $totalQty = $order->orderdetails ? (int) max(1, $order->orderdetails->sum('qty')) : 1;
+
+                $payload = [
+                    'store_id'            => (int) $request->pathaostore,
+                    'merchant_order_id'   => (string) $order->invoice_id,
+                    'recipient_name'      => $order->shipping ? (string) $order->shipping->name : '',
+                    'recipient_phone'     => $recipientPhone,
+                    'recipient_address'   => $recipientAddress,
+                    'delivery_type'       => 48,
+                    'item_type'           => 2,
+                    'special_instruction' => 'Special note- product must be check after delivery',
+                    'item_quantity'       => $totalQty,
+                    'item_weight'         => '0.5',
+                    'amount_to_collect'   => (int) (!empty($order->customer_payable_amount)
+                        ? round($order->customer_payable_amount)
+                        : round($order->amount)),
+                    'item_description'    => 'Special note- product must be check after delivery',
+                ];
+
+                // Pathao API: city/zone/area are optional; omit if empty so Pathao auto-detects from address
+                if (!empty($request->pathaocity)) {
+                    $payload['recipient_city'] = (int) $request->pathaocity;
+                }
+                if (!empty($request->pathaozone)) {
+                    $payload['recipient_zone'] = (int) $request->pathaozone;
+                }
+                if (!empty($request->pathaoarea)) {
+                    $payload['recipient_area'] = (int) $request->pathaoarea;
+                }
+
                 $response = Http::withHeaders([
                     'Authorization' => 'Bearer ' . $pathao_info->token,
                     'Accept'        => 'application/json',
                     'Content-Type'  => 'application/json',
-                ])->post($baseUrl . '/aladdin/api/v1/orders', [
-                    'store_id'           => $request->pathaostore,
-                    'merchant_order_id'  => $order->invoice_id,
-                    'sender_name'        => 'Test',
-                    'sender_phone'       => $order->shipping ? $order->shipping->phone : '',
-                    'recipient_name'     => $order->shipping ? $order->shipping->name : '',
-                    'recipient_phone'    => $order->shipping ? $order->shipping->phone : '',
-                    'recipient_address'  => $order->shipping ? $order->shipping->address : '',
-                    'recipient_city'     => $request->pathaocity,
-                    'recipient_zone'     => $request->pathaozone,
-                    'recipient_area'     => $request->pathaoarea,
-                    'delivery_type'      => 48,
-                    'item_type'          => 2,
-                    'special_instruction'=> 'Special note- product must be check after delivery',
-                    'item_quantity'      => 1,
-                    'item_weight'        => 0.5,
-                    'amount_to_collect'  => !empty($order->customer_payable_amount) 
-                        ? round($order->customer_payable_amount) 
-                        : round($order->amount),
-                    'item_description'   => 'Special note- product must be check after delivery',
-                ]);
+                ])->post($baseUrl . '/aladdin/api/v1/orders', $payload);
 
                 if ($response->successful()) {
                     $res = $response->json();
@@ -776,21 +793,37 @@ class OrderController extends Controller
                         $order->save();
 
                         $results['success'][] = [
-                            'order_id' => $order_id,
+                            'order_id'       => $order_id,
+                            'invoice_id'     => $order->invoice_id,
                             'consignment_id' => $consignmentId,
                         ];
                     } else {
                         $results['failed'][] = [
-                            'order_id' => $order_id,
-                            'message' => 'No consignment id in response',
-                            'raw' => $res,
+                            'order_id'   => $order_id,
+                            'invoice_id' => $order->invoice_id,
+                            'message'    => 'No consignment id in response',
+                            'raw'        => $res,
                         ];
                     }
                 } else {
+                    $errJson = $response->json();
+                    $errMsg  = is_array($errJson) && isset($errJson['message']) ? $errJson['message'] : ('HTTP ' . $response->status());
+                    if (is_array($errJson) && isset($errJson['errors']) && is_array($errJson['errors'])) {
+                        $flatErrors = [];
+                        foreach ($errJson['errors'] as $field => $msgs) {
+                            $flatErrors[] = is_array($msgs) ? implode(', ', $msgs) : (string) $msgs;
+                        }
+                        if (!empty($flatErrors)) {
+                            $errMsg .= ' (' . implode('; ', $flatErrors) . ')';
+                        }
+                    }
+
                     $results['failed'][] = [
-                        'order_id' => $order_id,
+                        'order_id'    => $order_id,
+                        'invoice_id'  => $order->invoice_id,
                         'http_status' => $response->status(),
-                        'body' => $response->body(),
+                        'message'     => $errMsg,
+                        'body'        => $response->body(),
                     ];
                 }
             } catch (\Exception $e) {
@@ -810,56 +843,33 @@ class OrderController extends Controller
     /**
      * Generate Pathao Access Token
      */
-    private function generatePathaoToken($clientId, $clientSecret, $baseUrl = 'https://api-hermes.pathao.com')
+    private function generatePathaoToken($clientId, $clientSecret, $baseUrl = 'https://api-hermes.pathao.com', $username = null, $password = null)
     {
         try {
-            // Method 1: Try standard OAuth endpoint
-            $response = Http::asForm()->post($baseUrl . '/aladdin/api/v1/issue-token', [
-                'client_id' => $clientId,
-                'client_secret' => $clientSecret,
-                'username' => $clientId,
-                'password' => $clientSecret,
-                'grant_type' => 'password'
+            $baseUrl = rtrim(trim((string) $baseUrl), '/');
+            $baseUrl = preg_replace('#/aladdin/?$#', '', $baseUrl);
+
+            $response = Http::withHeaders([
+                'Content-Type' => 'application/json',
+                'Accept'       => 'application/json',
+            ])->post($baseUrl . '/aladdin/api/v1/issue-token', [
+                'client_id'     => trim((string) $clientId),
+                'client_secret' => trim((string) $clientSecret),
+                'grant_type'    => 'password',
+                'username'      => trim((string) $username),
+                'password'      => (string) $password,
             ]);
-            
+
             if ($response->successful()) {
                 $data = $response->json();
                 if (isset($data['access_token'])) {
                     return $data;
                 }
             }
-            
-            // Method 2: Try alternative endpoint
-            $response2 = Http::asForm()->post($baseUrl . '/aladdin/api/v1/authentication/token', [
-                'client_id' => $clientId,
-                'client_secret' => $clientSecret,
-            ]);
-            
-            if ($response2->successful()) {
-                $data = $response2->json();
-                if (isset($data['access_token'])) {
-                    return $data;
-                }
-            }
-            
-            // Method 3: Try with JSON
-            $response3 = Http::withHeaders([
-                'Content-Type' => 'application/json',
-                'Accept' => 'application/json'
-            ])->post($baseUrl . '/aladdin/api/v1/issue-token', [
-                'client_id' => $clientId,
-                'client_secret' => $clientSecret,
-                'grant_type' => 'client_credentials'
-            ]);
-            
-            if ($response3->successful()) {
-                $data = $response3->json();
-                if (isset($data['access_token'])) {
-                    return $data;
-                }
-            }
-            
-            throw new \Exception('Token generation failed. Please check your credentials.');
+
+            $errBody = $response->json();
+            $errMsg  = is_array($errBody) && isset($errBody['message']) ? $errBody['message'] : 'Token generation failed. Please check your credentials.';
+            throw new \Exception($errMsg);
         } catch (\Exception $e) {
             \Log::error('Pathao token generation error: ' . $e->getMessage());
             throw $e;

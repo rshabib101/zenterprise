@@ -207,6 +207,16 @@ public function sms_update(Request $request)
         }
         
         $update_data->update($input);
+
+        if ($update_data->type == 'pathao') {
+            \Illuminate\Support\Facades\Cache::forget('courier_pathao');
+            \Illuminate\Support\Facades\Cache::forget('pathao_cities');
+            \Illuminate\Support\Facades\Cache::forget('pathao_stores');
+        } elseif ($update_data->type == 'steadfast') {
+            \Illuminate\Support\Facades\Cache::forget('courier_steadfast');
+        } elseif ($update_data->type == 'redx') {
+            \Illuminate\Support\Facades\Cache::forget('courier_redx');
+        }
         
         Toastr::success('Success','Data update successfully');
         return redirect()->back();
@@ -370,6 +380,9 @@ public function sms_update(Request $request)
                 }
                 
                 $pathao->save();
+                \Illuminate\Support\Facades\Cache::forget('courier_pathao');
+                \Illuminate\Support\Facades\Cache::forget('pathao_cities');
+                \Illuminate\Support\Facades\Cache::forget('pathao_stores');
                 
                 // Calculate expiry info for response
                 $expiryInfo = '';

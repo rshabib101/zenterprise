@@ -682,7 +682,7 @@
                                                         @endphp
                                                         <div style="position: relative; display: inline-block;">
                                                             @if($prodImg)
-                                                                <img src="{{ asset($prodImg) }}" alt="{{ $item->product_name }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0;" title="{{ $item->product_name }} - {{ $item->product_size ?: ($item->product_color ?: '') }}">
+                                                                <img src="{{ asset($prodImg) }}" alt="{{ $item->product_name }}" class="order-preview-img" data-title="{{ $item->product_name }}{{ $item->product_size ? ' - ' . $item->product_size : ($item->product_color ? ' - ' . $item->product_color : '') }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0; cursor: pointer;" title="{{ $item->product_name }} - {{ $item->product_size ?: ($item->product_color ?: '') }}">
                                                             @else
                                                                 <div style="width: 40px; height: 40px; border-radius: 6px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #94a3b8;" title="{{ $item->product_name }}">
                                                                     <i class="fe-package"></i>
@@ -1181,7 +1181,7 @@
                                             <div class="mobile-product-entry">
                                                 <div class="mobile-thumb-box">
                                                     @if($prodImg)
-                                                        <img src="{{ asset($prodImg) }}" alt="{{ $item->product_name }}" class="mobile-thumb-img">
+                                                        <img src="{{ asset($prodImg) }}" alt="{{ $item->product_name }}" class="mobile-thumb-img order-preview-img" data-title="{{ $item->product_name }}{{ $item->product_size ? ' - ' . $item->product_size : ($item->product_color ? ' - ' . $item->product_color : '') }}" style="cursor: pointer;">
                                                     @else
                                                         <div class="mobile-thumb-fallback">
                                                             <i class="fe-package"></i>
@@ -1229,8 +1229,13 @@
                                 </button>
                                 @if($steadfast)
                                     <a href="{{ route('admin.bulk_courier', 'steadfast') }}?status=5" class="dock-btn multi_order_courier" title="Steadfast">
-                                        <i class="fe-truck"></i> কুরিয়ার
+                                        <i class="fe-truck"></i> Steadfast
                                     </a>
+                                @endif
+                                @if($pathao_info)
+                                    <button type="button" class="dock-btn" data-bs-toggle="modal" data-bs-target="#pathao" title="Pathao">
+                                        <i class="fe-truck"></i> Pathao
+                                    </button>
                                 @endif
                                 <button type="button" class="dock-btn-close" id="mobileClearSelectionBtn" title="Clear">
                                     <i class="fe-x"></i>
@@ -1318,21 +1323,21 @@
       <input type="hidden" name="order_ids" id="pathao_order_ids" value="">
       <div class="modal-body">
         <div class="form-group">
-            <label for="pathaostore" class="form-label">Store</label>
+            <label for="pathaostore" class="form-label">Store <span class="text-danger">*</span></label>
            <select name="pathaostore" id="pathaostore" class="pathaostore form-control" >
              <option value="">Select Store...</option>
              @if(isset($pathaostore['data']['data']))
                  @foreach($pathaostore['data']['data'] as $store)
-                     <option value="{{ $store['store_id'] }}">{{ $store['store_name'] }}</option>
+                     <option value="{{ $store['store_id'] }}" {{ count($pathaostore['data']['data']) === 1 ? 'selected' : '' }}>{{ $store['store_name'] }}</option>
                  @endforeach
              @endif
            </select>
         </div>
 
         <div class="form-group mt-3">
-          <label for="pathaocity" class="form-label">City</label>
+          <label for="pathaocity" class="form-label">City <small class="text-muted">(Optional - empty রাখলে address থেকে auto হবে)</small></label>
            <select name="pathaocity" id="pathaocity" class="chosen-select pathaocity form-control" style="width:100%" >
-             <option value="">Select City...</option>
+             <option value="">Auto-detect from address</option>
              @if(isset($pathaocities['data']['data']))
                  @foreach($pathaocities['data']['data'] as $city)
                      <option value="{{ $city['city_id'] }}">{{ $city['city_name'] }}</option>
@@ -1342,13 +1347,17 @@
         </div>
 
         <div class="form-group mt-3">
-          <label class="form-label">Zone</label>
-             <select name="pathaozone" id="pathaozone" class="pathaozone chosen-select form-control" style="width:100%"></select>
+          <label class="form-label">Zone <small class="text-muted">(Optional)</small></label>
+             <select name="pathaozone" id="pathaozone" class="pathaozone chosen-select form-control" style="width:100%">
+                 <option value="">Auto-detect from address</option>
+             </select>
         </div>
 
         <div class="form-group mt-3">
-          <label class="form-label">Area</label>
-             <select name="pathaoarea" id="pathaoarea" class="pathaoarea chosen-select form-control" style="width:100%"></select>
+          <label class="form-label">Area <small class="text-muted">(Optional)</small></label>
+             <select name="pathaoarea" id="pathaoarea" class="pathaoarea chosen-select form-control" style="width:100%">
+                 <option value="">Auto-detect from address</option>
+             </select>
         </div>
       </div>
       <div class="modal-footer">
@@ -1548,6 +1557,21 @@ window.saveOrderNote = function() {
         </div>
     </div>
 </div>
+
+<!-- Order Product Image Preview Modal (Mobile & PC) -->
+<div class="modal fade" id="orderImagePreviewModal" tabindex="-1" aria-labelledby="orderPreviewModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header py-2 px-3">
+                <h5 class="modal-title fs-6 text-truncate" id="orderPreviewModalTitle" style="max-width: 90%;">Product Image</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-2 p-sm-3" style="background: #f8fafc;">
+                <img id="orderPreviewModalImg" src="" alt="Product Preview" class="img-fluid rounded" style="max-height: 75vh; width: auto; object-fit: contain;">
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('script')
@@ -1559,13 +1583,15 @@ window.saveOrderNote = function() {
         return isNaN(n) ? 0 : n;
     }
 
-    // buildSummary: Updated to handle New API keys
+    // buildSummary: Handles BD Courier API response
     function buildSummary(raw) {
-        var pathao = raw.pathao || raw.Pathao || raw.pathao_data || raw.pathao || {};
-        var redx = raw.redx || raw.RedX || raw.redx_data || raw.redx || {};
-        var steadfast = raw.steadfast || raw.Steadfast || raw.steadfast_data || raw.steadfast || {};
-        var parceldex = raw.parceldex || raw.ParcelDex || {};
-        var paperfly = raw.paperfly || raw.PaperFly || {};
+        var pathao       = raw.pathao || raw.Pathao || {};
+        var redx         = raw.redx || raw.RedX || {};
+        var steadfast    = raw.steadfast || raw.Steadfast || {};
+        var parceldex    = raw.parceldex || raw.ParcelDex || {};
+        var paperfly     = raw.paperfly || raw.PaperFly || {};
+        var courrierfast = raw.courrierfast || raw.CourrierFast || {};
+        var carrybee     = raw.carrybee || raw.CarryBee || {};
 
         function getStats(obj) {
             var t = toNum(obj.total_parcel || obj.total || obj.orders || obj.count);
@@ -1575,18 +1601,20 @@ window.saveOrderNote = function() {
             return { total: t, success: s, cancel: c, rate: r };
         }
 
-        var p = getStats(pathao);
-        var r = getStats(redx);
-        var s = getStats(steadfast);
+        var p  = getStats(pathao);
+        var r  = getStats(redx);
+        var s  = getStats(steadfast);
         var pd = getStats(parceldex);
         var pf = getStats(paperfly);
+        var cf = getStats(courrierfast);
+        var cb = getStats(carrybee);
 
-        var total = p.total + r.total + s.total + pd.total + pf.total;
-        var success = p.success + r.success + s.success + pd.success + pf.success;
-        var cancel = p.cancel + r.cancel + s.cancel + pd.cancel + pf.cancel;
+        var summary = raw.summary || {};
+        var total   = summary.total_parcel !== undefined ? toNum(summary.total_parcel) : (p.total + r.total + s.total + pd.total + pf.total + cf.total + cb.total);
+        var success = summary.success_parcel !== undefined ? toNum(summary.success_parcel) : (p.success + r.success + s.success + pd.success + pf.success + cf.success + cb.success);
+        var cancel  = summary.cancelled_parcel !== undefined ? toNum(summary.cancelled_parcel) : (p.cancel + r.cancel + s.cancel + pd.cancel + pf.cancel + cf.cancel + cb.cancel);
 
-        var rate = 0;
-        if (total > 0) rate = Math.round((success / total) * 100);
+        var rate = summary.success_ratio !== undefined ? Math.round(toNum(summary.success_ratio)) : (total > 0 ? Math.round((success / total) * 100) : 0);
 
         return {
             total: total,
@@ -1595,10 +1623,12 @@ window.saveOrderNote = function() {
             rate: rate,
             couriers: {
                 Pathao: p,
+                SteadFast: s,
                 RedX: r,
-                Steadfast: s,
+                PaperFly: pf,
                 ParcelDex: pd,
-                PaperFly: pf
+                CourrierFast: cf,
+                CarryBee: cb
             }
         };
     }
@@ -2290,40 +2320,50 @@ window.saveOrderNote = function() {
             return;
         }
         
-        var formData = $(this).serialize();
-        formData += '&order_ids=' + orderIds.split(',').map(function(id){ return id.trim(); }).join(',');
-        
-        // Validate required fields
-        if(!$('#pathaostore').val() || !$('#pathaocity').val() || !$('#pathaozone').val() || !$('#pathaoarea').val()){
-            toastr.error('Please fill all required fields (Store, City, Zone, Area)');
+        if(!$('#pathaostore').val()){
+            toastr.error('Please select a Pathao Store');
             return;
         }
+
+        var $form = $(this);
+        var $btn  = $form.find('button[type="submit"]');
+        var origHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fe-loader"></i> Sending...');
+        
+        var formData = $form.serialize();
         
         $.ajax({
-            url: $(this).attr('action'),
+            url: $form.attr('action'),
             type: "POST",
             data: formData,
             success: function(res){
+                $btn.prop('disabled', false).html(origHtml);
                 if(res.status === 'success'){
                     var successCount = res.result.success ? res.result.success.length : 0;
-                    var failedCount = res.result.failed ? res.result.failed.length : 0;
+                    var failedList   = res.result.failed || [];
                     
                     if(successCount > 0){
                         toastr.success(successCount + ' order(s) sent to Pathao successfully');
                     }
-                    if(failedCount > 0){
-                        toastr.warning(failedCount + ' order(s) failed to send');
+                    if(failedList.length > 0){
+                        failedList.forEach(function(fail){
+                            var label = fail.invoice_id ? ('#' + fail.invoice_id) : ('Order ' + fail.order_id);
+                            toastr.warning(label + ': ' + (fail.message || 'Failed to send'), 'Pathao Warning', {timeOut: 8000});
+                        });
                     }
                     
                     $('#pathao').modal('hide');
-                    setTimeout(function(){
-                        window.location.reload();
-                    }, 1500);
+                    if(successCount > 0){
+                        setTimeout(function(){
+                            window.location.reload();
+                        }, 1500);
+                    }
                 } else {
                     toastr.error(res.message || 'Failed to send orders');
                 }
             },
             error: function(xhr){
+                $btn.prop('disabled', false).html(origHtml);
                 var errorMsg = 'Failed to send orders';
                 if(xhr.responseJSON && xhr.responseJSON.message){
                     errorMsg = xhr.responseJSON.message;
@@ -2376,6 +2416,18 @@ window.saveOrderNote = function() {
     $(document).on('change', '.checkall', function() {
         $('input.checkbox').prop('checked', $(this).is(':checked'));
         syncMobileOrderSelections();
+    });
+
+    // Order Image Preview (Mobile & PC)
+    $(document).on('click', '.order-preview-img', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var src = $(this).attr('src');
+        if (!src) return;
+        var title = $(this).data('title') || $(this).attr('alt') || 'Product Image';
+        $('#orderPreviewModalImg').attr('src', src);
+        $('#orderPreviewModalTitle').text(title);
+        window.showModalSafe('orderImagePreviewModal');
     });
 
     $(document).on('click', '#mobileClearSelectionBtn', function() {

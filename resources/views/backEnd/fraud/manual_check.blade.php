@@ -179,22 +179,24 @@
 
                                 @php
                                     $couriers = [
-                                        'pathao'    => 'Pathao',
-                                        'steadfast' => 'SteadFast',
-                                        'redx'      => 'RedX',
-                                        'paperfly'  => 'PaperFly',
-                                        'parceldex' => 'ParcelDex',
-                                        'carrybee'  => 'CarryBee'
+                                        'pathao'       => 'Pathao',
+                                        'steadfast'    => 'SteadFast',
+                                        'redx'         => 'RedX',
+                                        'paperfly'     => 'PaperFly',
+                                        'parceldex'    => 'ParcelDex',
+                                        'courrierfast' => 'CourrierFast',
+                                        'carrybee'     => 'CarryBee'
                                     ];
 
                                     // ⭐ আপনার লোকাল লোগোর পাথ এখানে সেট করুন ⭐
                                     $myLogos = [
-                                        'pathao'    => asset('public/assets/images/courier/pathao-logo.png'),
-                                        'steadfast' => asset('public/assets/images/courier/steadfast-logo.png'),
-                                        'redx'      => asset('public/assets/images/courier/redx-logo.png'),
-                                        'paperfly'  => asset('public/assets/images/courier/paperfly-logo.png'),
-                                        'parceldex' => asset('public/assets/images/courier/parceldex-logo.png'),
-                                        'carrybee'  => asset('public/assets/images/courier/carrybee-logo.webp'),
+                                        'pathao'       => asset('public/assets/images/courier/pathao-logo.png'),
+                                        'steadfast'    => asset('public/assets/images/courier/steadfast-logo.png'),
+                                        'redx'         => asset('public/assets/images/courier/redx-logo.png'),
+                                        'paperfly'     => asset('public/assets/images/courier/paperfly-logo.png'),
+                                        'parceldex'    => asset('public/assets/images/courier/parceldex-logo.png'),
+                                        'courrierfast' => $data['courrierfast']['logo'] ?? 'https://api.bdcourier.com/c-logo/courierfast-logo.png',
+                                        'carrybee'     => asset('public/assets/images/courier/carrybee-logo.webp'),
                                     ];
                                 @endphp
 
