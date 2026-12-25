@@ -81,29 +81,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="cartTable">
-                                    @php $product_discount = 0; @endphp
-                                    @foreach($cartinfo as $key=>$value)
-                                    <tr>
-                                        <td><img height="30" src="{{asset($value->options->image)}}"></td>
-                                        <td>{{$value->name}}</td>
-										<td>{{ $value->options->product_color_name ?? 'N/A' }}</td>
-<td>{{ $value->options->product_size_name ?? 'N/A' }}</td>
-                                        <td>
-                                            <div class="quantity">
-                 
-                                                <input type="text" value="{{$value->qty}}" readonly />
-                                            </div>
-                                        </td>
-                                        <td>{{$value->price}}</td>
-                                        <td><input type="number" class="product_discount" value="{{$value->options->product_discount}}" data-id="{{$value->rowId}}"></td>
-                                        <td>{{($value->price - $value->options->product_discount)*$value->qty}}</td>
-                                        <td><button type="button" class="btn btn-danger btn-xs cart_remove" data-id="{{$value->rowId}}"><i class="fa fa-times"></i></button></td>
-                                    </tr>
-                                    @php
-                                        $product_discount += $value->options->product_discount*$value->qty;
-                                        Session::put('product_discount',$product_discount);
-                                    @endphp
-                                    @endforeach
+                                    @include('backEnd.order.edit_cart_rows')
                                 </tbody>
                             </table>
                         </div>
@@ -135,59 +113,7 @@
 <div class="col-sm-6">
     <table class="table table-bordered">
         <tbody id="cart_details">
-            @php
-                // আগের মতই cart total হিসাব
-                $subtotal = Cart::instance('pos_shopping')->subtotal();
-                $subtotal = str_replace([',','.00'], '', $subtotal);
-                $shipping = Session::get('pos_shipping');
-                $total_discount = Session::get('pos_discount') + Session::get('product_discount');
-
-                $total = ($subtotal + $shipping) - $total_discount;
-
-                // 💳 এই অর্ডারের পেমেন্ট থেকে কত টাকা নেয়া হয়েছে (advance / full)
-                $paidAmount = \App\Models\Payment::where('order_id', $order->id)->sum('amount');
-
-                // ডিফল্ট: মনে করি advance নাই
-                $advancePaid = 0;
-                $dueAmount    = $total;
-
-                // যদি কিছু payment থাকে এবং সেটা total থেকে কম হয় = advance payment
-                if ($paidAmount > 0 && $paidAmount < $total) {
-                    $advancePaid = $paidAmount;
-                    $dueAmount   = $total - $advancePaid;
-                }
-
-                // যদি paidAmount == total হয় → ফুল পেমেন্ট, তখন advance দেখাব না, আগের মতই total থাকবে
-            @endphp
-
-            <tr>
-                <td>Sub Total</td>
-                <td>{{ $subtotal }}</td>
-            </tr>
-            <tr>
-                <td>Shipping Fee</td>
-                <td>{{ $shipping }}</td>
-            </tr>
-            <tr>
-                <td>Discount</td>
-                <td>{{ $total_discount }}</td>
-            </tr>
-            <tr>
-                <td><strong>Total</strong></td>
-                <td><strong>{{ $total }}</strong></td>
-            </tr>
-
-            {{-- 🔥 যদি advance payment থাকে তখনই extra দুইটা রো দেখাব --}}
-            @if($advancePaid > 0)
-                <tr>
-                    <td><strong>Advance Paid</strong></td>
-                    <td><strong>{{ number_format($advancePaid, 2) }}</strong></td>
-                </tr>
-                <tr>
-                    <td><strong>Due Amount</strong></td>
-                    <td><strong>{{ number_format($dueAmount, 2) }}</strong></td>
-                </tr>
-            @endif
+            @include('backEnd.order.edit_cart_details', ['order' => $order])
         </tbody>
     </table>
 </div>
@@ -288,6 +214,7 @@ function updatePaymentStatus(orderId) {
            $.ajax({
              type:"GET",
              url:"{{route('admin.order.cart_content')}}",
+             data:{ mode: 'edit' },
              dataType: "html",
              success: function(cartinfo){
                $('#cartTable').html(cartinfo)
@@ -298,6 +225,7 @@ function updatePaymentStatus(orderId) {
            $.ajax({
              type:"GET",
              url:"{{route('admin.order.cart_details')}}",
+             data:{ mode: 'edit', order_id: '{{ $order->id }}' },
              dataType: "html",
              success: function(cartinfo){
                $('#cart_details').html(cartinfo)
@@ -315,12 +243,13 @@ function updatePaymentStatus(orderId) {
             url:"{{route('admin.order.cart_add')}}",
             dataType: "json",
             success: function(cartinfo){
-                return cart_content()+cart_details();
+                cart_content();
+                cart_details();
             }
             });
         }
        });
-    $(".cart_increment").click(function(e){
+    $(document).on("click", ".cart_increment", function(e){
         e.preventDefault();
         var id = $(this).data("id");
         var qty = $(this).val();
@@ -331,13 +260,14 @@ function updatePaymentStatus(orderId) {
                type:"GET",
                url:"{{route('admin.order.cart_increment')}}",
                dataType: "json",
-            success: function(cartinfo){
-                return cart_content()+cart_details();
+            success: function(){
+                cart_content();
+                cart_details();
             }
           });
         }
    });
-    $(".cart_decrement").click(function(e){
+    $(document).on("click", ".cart_decrement", function(e){
         e.preventDefault();
         var id = $(this).data("id");
         var qty = $(this).val();
@@ -348,13 +278,14 @@ function updatePaymentStatus(orderId) {
                data:{'id':id,'qty':qty},
                url:"{{route('admin.order.cart_decrement')}}",
                dataType: "json",
-            success: function(cartinfo){
-                return cart_content()+cart_details();
+            success: function(){
+                cart_content();
+                cart_details();
             }
           });
         }
    });
-    $(".cart_remove").click(function(e){
+    $(document).on("click", ".cart_remove", function(e){
         e.preventDefault();
         var id = $(this).data("id");
         if(id){
@@ -364,13 +295,29 @@ function updatePaymentStatus(orderId) {
                data:{'id':id},
                url:"{{route('admin.order.cart_remove')}}",
                dataType: "json",
-              success: function(cartinfo){
-                return cart_content()+cart_details();
+              success: function(){
+                cart_content();
+                cart_details();
             }
           });
         }
    });
-   $(".product_discount").change(function(){
+   $(document).on("change", ".cart_price", function(){
+        var id = $(this).data("id");
+        var price = $(this).val();
+        $.ajax({
+            cache: false,
+            type:"GET",
+            data:{'id':id,'price':price},
+            url:"{{route('admin.order.cart.update')}}",
+            dataType: "json",
+            success: function(){
+                cart_content();
+                cart_details();
+            }
+        });
+   });
+   $(document).on("change", ".product_discount", function(){
         var id = $(this).data("id");
         var discount = $(this).val();
           $.ajax({
@@ -379,9 +326,23 @@ function updatePaymentStatus(orderId) {
            data:{'id':id,'discount':discount},
            url:"{{route('admin.order.product_discount')}}",
            dataType: "json",
-          success: function(cartinfo){
-            return cart_content()+cart_details();
+          success: function(){
+            cart_content();
+            cart_details();
           }
+        });
+   });
+   $(document).on("change", "#order_discount_input", function(){
+        var order_discount = $(this).val();
+        $.ajax({
+            cache: false,
+            type:"GET",
+            data:{'order_discount':order_discount},
+            url:"{{route('admin.order.cart.update')}}",
+            dataType: "json",
+            success: function(){
+                cart_details();
+            }
         });
    });
     $(".cartclear").click(function(e){

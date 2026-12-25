@@ -212,18 +212,18 @@ class CheckCourierOrderStatus extends Command
             }
 
             $data = $response->json();
-            
-            if (!isset($data['data']['order_status_slug'])) {
+
+            $rawStatus = $data['data']['order_status_slug'] ?? $data['data']['order_status'] ?? null;
+            if (!$rawStatus) {
                 return null;
             }
 
-            $pathaoStatus = strtolower($data['data']['order_status_slug'] ?? '');
+            $pathaoStatus = strtolower(trim((string) $rawStatus));
 
             // Map Pathao status to our order status
-            // Pathao statuses: Pending, Delivered, Cancelled, etc.
-            if (in_array($pathaoStatus, ['delivered', 'completed'])) {
+            if (in_array($pathaoStatus, ['delivered', 'completed', 'partial_delivery', 'partial_delivered'])) {
                 return 6; // Completed/Delivered
-            } elseif (in_array($pathaoStatus, ['cancelled', 'canceled'])) {
+            } elseif (in_array($pathaoStatus, ['cancelled', 'canceled', 'pickup_cancelled', 'return', 'returned', 'delivery_failed'])) {
                 return 11; // Cancelled
             }
 
@@ -259,8 +259,9 @@ class CheckCourierOrderStatus extends Command
         $invoiceId = $order->invoice_id;
 
         try {
-            // Clean up URL
+            // Clean up URL (strip /create_order if saved as full create endpoint)
             $baseUrl = rtrim($steadfast_info->url ?? 'https://portal.packzy.com/api/v1', '/');
+            $baseUrl = preg_replace('#/create_order/?$#', '', $baseUrl);
 
             // Try consignment_id first, then invoice
             $endpoint = null;

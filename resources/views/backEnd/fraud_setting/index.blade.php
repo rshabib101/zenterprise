@@ -206,6 +206,25 @@
                             </small>
                         </div>
 
+                        <div class="mb-4 p-3 rounded border" style="background: #f8fafc;">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <label class="form-label fw-bold text-dark mb-1" for="auto_fraud_check_switch">
+                                        <i class="fe-zap text-primary me-1"></i> অটো ফ্রড চেকিং (Auto Fraud Check)
+                                    </label>
+                                    <p class="small text-muted mb-0">
+                                        এটি চালু রাখলে নতুন অর্ডার আসার সাথে সাথেই অটোমেটিক কুরিয়ার চেক হয়ে অর্ডার লিস্টে রেজাল্ট দেখাবে — আর "চেকিং" এ ক্লিক করতে হবে না।
+                                    </p>
+                                </div>
+                                <div class="form-check form-switch ms-3">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="auto_fraud_check_switch" name="auto_fraud_check" value="1"
+                                           {{ old('auto_fraud_check', $data->auto_fraud_check ?? false) ? 'checked' : '' }}
+                                           style="width: 3em; height: 1.5em; cursor: pointer;">
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary btn-save flex-grow-1 text-white rounded-pill">
                                 <i class="fe-save me-2"></i> সেটিংস আপডেট করুন

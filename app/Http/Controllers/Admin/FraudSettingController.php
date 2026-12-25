@@ -7,17 +7,30 @@ use Illuminate\Http\Request;
 use App\Models\GeneralSetting;
 use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Schema\Blueprint;
 
 class FraudSettingController extends Controller
 {
+    private function ensureAutoFraudColumn(): void
+    {
+        if (!Schema::hasColumn('general_settings', 'auto_fraud_check')) {
+            Schema::table('general_settings', function (Blueprint $table) {
+                $table->boolean('auto_fraud_check')->default(false)->after('fraud_api_key');
+            });
+        }
+    }
+
     public function index()
     {
+        $this->ensureAutoFraudColumn();
         $data = GeneralSetting::first();
         return view('backEnd.fraud_setting.index', compact('data'));
     }
 
     public function update(Request $request)
     {
+        $this->ensureAutoFraudColumn();
         $request->validate([
             'fraud_api_key' => 'required|string',
             'duplicate_order_api_key' => 'nullable',
@@ -25,6 +38,7 @@ class FraudSettingController extends Controller
 
         $setting = GeneralSetting::first();
         $setting->fraud_api_key = trim($request->fraud_api_key);
+        $setting->auto_fraud_check = $request->has('auto_fraud_check') ? 1 : 0;
         $setting->duplicate_order_api_key = $request->duplicate_order_api_key ?? null;
         $setting->save();
 

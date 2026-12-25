@@ -109,76 +109,32 @@ class OrderController extends Controller
             return response()->json(['status' => 'failed', 'message' => 'Fraud API Key missing']);
         }
 
-        $apiUrl = "https://api.bdcourier.com/courier-check";
-        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $mobile);
-        if (str_starts_with($cleanPhone, '880') && strlen($cleanPhone) === 13) {
-            $cleanPhone = substr($cleanPhone, 2);
-        }
+        $result = \App\Services\BdCourierFraudService::checkPhone((string) $mobile, $apiKey, 15);
 
-        try {
-            $response = Http::timeout(15)->withHeaders([
-                'Authorization' => 'Bearer ' . trim($apiKey),
-                'Content-Type'  => 'application/json',
-                'Accept'        => 'application/json',
-            ])->post($apiUrl, [
-                'phone' => $cleanPhone,
-            ]);
+        if (($result['status'] ?? '') === 'success') {
+            $res   = $result['raw'] ?? [];
+            $cData = $result['data'] ?? [];
 
-            $res = $response->json();
+            $orders = Order::whereHas('shipping', function ($q) use ($mobile) {
+                $q->where('phone', $mobile);
+            })->get();
 
-            if ($response->successful() && isset($res['status']) && $res['status'] === 'success') {
-                
-                // ⭐ মূল পরিবর্তন: শুধুমাত্র একটি অর্ডার নয়, এই মোবাইল নাম্বারের সব অর্ডার খুঁজে বের করা
-                $orders = Order::whereHas('shipping', function ($q) use ($mobile) {
-                    $q->where('phone', $mobile);
-                })->get();
-
-                if ($orders->isEmpty()) {
-                    return response()->json(['status' => 'success', 'data' => $res]);
+            foreach ($orders as $order) {
+                if (!empty($cData)) {
+                    \App\Services\BdCourierFraudService::applyCourierDataToOrder($order, $cData);
                 }
-
-                // সব অর্ডারে লুপ চালিয়ে ডাটা আপডেট করা
-                foreach ($orders as $order) {
-                    if (isset($res['data'])) {
-                        $cData = $res['data'];
-
-                        $order->pathao_success = isset($cData['pathao']['success_parcel']) ? $cData['pathao']['success_parcel'] : 0;
-                        $order->pathao_cancel  = isset($cData['pathao']['cancelled_parcel']) ? $cData['pathao']['cancelled_parcel'] : 0;
-                        $order->pathao_rate    = isset($cData['pathao']['success_ratio']) ? $cData['pathao']['success_ratio'] : 0;
-
-                        $order->redx_success   = isset($cData['redx']['success_parcel']) ? $cData['redx']['success_parcel'] : 0;
-                        $order->redx_cancel    = isset($cData['redx']['cancelled_parcel']) ? $cData['redx']['cancelled_parcel'] : 0;
-                        $order->redx_rate      = isset($cData['redx']['success_ratio']) ? $cData['redx']['success_ratio'] : 0;
-
-                        $order->steadfast_success = isset($cData['steadfast']['success_parcel']) ? $cData['steadfast']['success_parcel'] : 0;
-                        $order->steadfast_cancel  = isset($cData['steadfast']['cancelled_parcel']) ? $cData['steadfast']['cancelled_parcel'] : 0;
-                        $order->steadfast_rate    = isset($cData['steadfast']['success_ratio']) ? $cData['steadfast']['success_ratio'] : 0;
-
-                        if (isset($cData['summary'])) {
-                            $order->fraud_success = isset($cData['summary']['success_parcel']) ? $cData['summary']['success_parcel'] : 0;
-                            $order->fraud_cancel  = isset($cData['summary']['cancelled_parcel']) ? $cData['summary']['cancelled_parcel'] : 0;
-                            $order->fraud_rate    = isset($cData['summary']['success_ratio']) ? $cData['summary']['success_ratio'] : 0;
-                        }
-                    }
-                    $order->save();
-                }
-
-                return response()->json([
-                    'status' => 'success',
-                    'data'   => $res
-                ]);
-            } else {
-                return response()->json([
-                    'status'  => 'failed',
-                    'message' => isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে (HTTP ' . $response->status() . ')'
-                ]);
             }
-        } catch (\Exception $e) {
+
             return response()->json([
-                'status'  => 'error',
-                'message' => 'API Error: ' . $e->getMessage()
+                'status' => 'success',
+                'data'   => $res,
             ]);
         }
+
+        return response()->json([
+            'status'  => $result['status'] ?? 'failed',
+            'message' => $result['message'] ?? 'Fraud check ব্যর্থ হয়েছে',
+        ]);
     }
 
     public function manualFraudCheckPage()
@@ -202,34 +158,16 @@ class OrderController extends Controller
             return back()->with('error', 'Fraud API Key সেটিংস প্যানেলে সেট করা নেই');
         }
 
-        $apiUrl = "https://api.bdcourier.com/courier-check";
-        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $mobile);
-        if (str_starts_with($cleanPhone, '880') && strlen($cleanPhone) === 13) {
-            $cleanPhone = substr($cleanPhone, 2);
+        $result = \App\Services\BdCourierFraudService::checkPhone((string) $mobile, $apiKey, 15);
+
+        if (($result['status'] ?? '') === 'success') {
+            $data    = $result['data'] ?? [];
+            $reports = $result['reports'] ?? [];
+
+            return view('backEnd.fraud.manual_check', compact('mobile', 'data', 'reports'));
         }
 
-        try {
-            $response = Http::timeout(15)->withHeaders([
-                'Authorization' => 'Bearer ' . trim($apiKey),
-                'Content-Type'  => 'application/json',
-                'Accept'        => 'application/json',
-            ])->post($apiUrl, [
-                'phone' => $cleanPhone,
-            ]);
-
-            $res = $response->json();
-
-            if ($response->successful() && isset($res['status']) && $res['status'] === 'success') {
-                $data    = isset($res['data']) ? $res['data'] : [];
-                $reports = isset($res['reports']) ? $res['reports'] : [];
-
-                return view('backEnd.fraud.manual_check', compact('mobile', 'data', 'reports'));
-            } else {
-                return back()->with('error', isset($res['message']) ? $res['message'] : 'Fraud check ব্যর্থ হয়েছে (HTTP ' . $response->status() . ')');
-            }
-        } catch (\Exception $e) {
-            return back()->with('error', 'API Error: ' . $e->getMessage());
-        }
+        return back()->with('error', $result['message'] ?? 'Fraud check ব্যর্থ হয়েছে');
     }
 
     /*
@@ -679,6 +617,7 @@ class OrderController extends Controller
                 'message' => 'No orders selected.'
             ], 400);
         }
+        $orders_id = array_values(array_unique($orders_id));
 
         $pathao_info = Courierapi::where(['status' => 1, 'type' => 'pathao'])->first();
 
@@ -1281,7 +1220,8 @@ class OrderController extends Controller
             ]);
         }
 
-        $orders_ids = isset($request->order_ids) ? $request->order_ids : [];
+        $orders_ids = isset($request->order_ids) ? (array) $request->order_ids : [];
+        $orders_ids = array_values(array_unique(array_filter($orders_ids)));
         if (empty($orders_ids)) {
             return response()->json([
                 'status'  => 'error',
@@ -1959,16 +1899,34 @@ class OrderController extends Controller
         ]);
     }
 
-    public function cart_content()
+    public function cart_content(Request $request)
     {
         $cartinfo = Cart::instance('pos_shopping')->content();
+        if ($request->input('mode') === 'edit') {
+            return view('backEnd.order.edit_cart_rows', compact('cartinfo'));
+        }
         return view('backEnd.order.cart_content', compact('cartinfo'));
     }
 
-    public function cart_details()
+    public function cart_details(Request $request)
     {
         $cartinfo = Cart::instance('pos_shopping')->content();
+        if ($request->input('mode') === 'edit') {
+            $order = $request->input('order_id') ? Order::find($request->input('order_id')) : null;
+            return view('backEnd.order.edit_cart_details', compact('cartinfo', 'order'));
+        }
         return view('backEnd.order.cart_details', compact('cartinfo'));
+    }
+
+    private function syncProductDiscountSession(): float
+    {
+        $totalProductDiscount = 0.0;
+        foreach (Cart::instance('pos_shopping')->content() as $item) {
+            $d = (float) ($item->options->product_discount ?? 0);
+            $totalProductDiscount += $d * (float) $item->qty;
+        }
+        Session::put('product_discount', $totalProductDiscount);
+        return $totalProductDiscount;
     }
 
     public function cart_increment(Request $request)
@@ -1983,12 +1941,17 @@ class OrderController extends Controller
                 'image'           => $cart->options->image,
                 'old_price'       => $cart->options->old_price,
                 'purchase_price'  => $cart->options->purchase_price,
+                'product_discount'=> $cart->options->product_discount ?? 0,
+                'details_id'      => $cart->options->details_id ?? null,
                 'product_size'    => $cart->options->product_size,
                 'product_color'   => $cart->options->product_color,
+                'product_size_name'  => $cart->options->product_size_name ?? null,
+                'product_color_name' => $cart->options->product_color_name ?? null,
                 'size_id'         => $cart->options->size_id ?? null,
                 'color_id'        => $cart->options->color_id ?? null,
             ],
         ]);
+        $this->syncProductDiscountSession();
         return response()->json($cartinfo);
     }
 
@@ -2004,12 +1967,17 @@ class OrderController extends Controller
                 'image'           => $cart->options->image,
                 'old_price'       => $cart->options->old_price,
                 'purchase_price'  => $cart->options->purchase_price,
+                'product_discount'=> $cart->options->product_discount ?? 0,
+                'details_id'      => $cart->options->details_id ?? null,
                 'product_size'    => $cart->options->product_size,
                 'product_color'   => $cart->options->product_color,
+                'product_size_name'  => $cart->options->product_size_name ?? null,
+                'product_color_name' => $cart->options->product_color_name ?? null,
                 'size_id'         => $cart->options->size_id ?? null,
                 'color_id'        => $cart->options->color_id ?? null,
             ],
         ]);
+        $this->syncProductDiscountSession();
 
         return response()->json($cartinfo);
     }
@@ -2017,6 +1985,7 @@ class OrderController extends Controller
     public function cart_remove(Request $request)
     {
         Cart::instance('pos_shopping')->remove($request->id);
+        $this->syncProductDiscountSession();
         $cartinfo = Cart::instance('pos_shopping')->content();
         return response()->json($cartinfo);
     }
@@ -2024,25 +1993,39 @@ class OrderController extends Controller
     public function product_discount(Request $request)
     {
         $cart = Cart::instance('pos_shopping')->content()->where('rowId', $request->id)->first();
+        if (!$cart) {
+            return response()->json(['error' => 'Cart item not found'], 404);
+        }
 
+        $discount = max(0, (float) $request->discount);
         $cartinfo = Cart::instance('pos_shopping')->update($request->id, [
             'options' => [
-                'slug'            => $cart->options->slug,
-                'image'           => $cart->options->image,
-                'old_price'       => $cart->options->old_price,
-                'purchase_price'  => $cart->options->purchase_price,
-                'product_discount'=> $request->discount,
-                'product_size'    => $cart->options->product_size,
-                'product_color'   => $cart->options->product_color,
-                'size_id'         => $cart->options->size_id ?? null,
-                'color_id'        => $cart->options->color_id ?? null,
+                'slug'               => $cart->options->slug,
+                'image'              => $cart->options->image,
+                'old_price'          => $cart->options->old_price,
+                'purchase_price'     => $cart->options->purchase_price,
+                'product_discount'   => $discount,
+                'details_id'         => $cart->options->details_id ?? null,
+                'product_size'       => $cart->options->product_size,
+                'product_color'      => $cart->options->product_color,
+                'product_size_name'  => $cart->options->product_size_name ?? null,
+                'product_color_name' => $cart->options->product_color_name ?? null,
+                'size_id'            => $cart->options->size_id ?? null,
+                'color_id'           => $cart->options->color_id ?? null,
             ],
         ]);
+        $this->syncProductDiscountSession();
         return response()->json($cartinfo);
     }
 
     public function cart_update(Request $request)
     {
+        // Order-level extra discount update (does not require a cart rowId)
+        if ($request->has('order_discount')) {
+            Session::put('pos_discount', max(0, (float) $request->input('order_discount')));
+            return response()->json(['status' => 'success', 'pos_discount' => Session::get('pos_discount')]);
+        }
+
         Log::channel('single')->info('[POS cart_update] Request', [
             'id' => $request->id,
             'size_id' => $request->size_id,
@@ -2064,6 +2047,29 @@ class OrderController extends Controller
         if (!$cartItem) {
             Log::channel('single')->warning('[POS cart_update] Cart item not found', ['rowId' => $rowId, 'product_id' => $request->product_id]);
             return response()->json(['error' => 'Cart item not found']);
+        }
+
+        // Direct price update from Order Edit
+        if ($request->has('price')) {
+            $newPrice = max(0, (float) $request->input('price'));
+            $updatedItem = Cart::instance('pos_shopping')->update($rowId, [
+                'price'   => $newPrice,
+                'options' => [
+                    'product_size'       => $cartItem->options->product_size ?? null,
+                    'product_color'      => $cartItem->options->product_color ?? null,
+                    'product_size_name'  => $cartItem->options->product_size_name ?? null,
+                    'product_color_name' => $cartItem->options->product_color_name ?? null,
+                    'size_id'            => $cartItem->options->size_id ?? null,
+                    'color_id'           => $cartItem->options->color_id ?? null,
+                    'details_id'         => $cartItem->options->details_id ?? null,
+                    'product_discount'   => $cartItem->options->product_discount ?? 0,
+                    'slug'               => $cartItem->options->slug ?? null,
+                    'image'              => $cartItem->options->image ?? null,
+                    'old_price'          => $cartItem->options->old_price ?? null,
+                    'purchase_price'     => $cartItem->options->purchase_price ?? 0,
+                ],
+            ]);
+            return response()->json($updatedItem ?? Cart::instance('pos_shopping')->content()->firstWhere('id', $cartItem->id));
         }
 
         $sizeId  = $request->size_id ?: ($request->product_size ?: null);
@@ -2205,14 +2211,14 @@ class OrderController extends Controller
         Cart::instance('pos_shopping')->destroy();
 
         $shippinginfo = Shipping::where('order_id', $order->id)->first();
-        Session::put('product_discount', $order->discount);
-        Session::put('pos_shipping', $order->shipping_charge);
-
         $orderdetails = OrderDetails::where('order_id', $order->id)
             ->with(['image', 'color', 'size'])
             ->get();
 
+        $productDiscountSum = 0.0;
         foreach ($orderdetails as $ordetails) {
+            $itemDisc = (float) ($ordetails->product_discount ?? 0);
+            $productDiscountSum += $itemDisc * (float) $ordetails->qty;
             Cart::instance('pos_shopping')->add([
                 'id'      => $ordetails->product_id,
                 'name'    => $ordetails->product_name,
@@ -2221,7 +2227,7 @@ class OrderController extends Controller
                 'options' => [
                     'image'             => (isset($ordetails->image) && isset($ordetails->image->image) ? $ordetails->image->image : 'public/no-image.png'),
                     'purchase_price'    => $ordetails->purchase_price,
-                    'product_discount'  => $ordetails->product_discount,
+                    'product_discount'  => $itemDisc,
                     'details_id'        => $ordetails->id,
                     'product_color'     => $ordetails->product_color,
                     'product_size'      => $ordetails->product_size,
@@ -2230,6 +2236,11 @@ class OrderController extends Controller
                 ],
             ]);
         }
+
+        $extraDiscount = max(0, (float) ($order->discount ?? 0) - $productDiscountSum);
+        Session::put('product_discount', $productDiscountSum);
+        Session::put('pos_discount', $extraDiscount);
+        Session::put('pos_shipping', $order->shipping_charge);
 
         $cartinfo = Cart::instance('pos_shopping')->content();
 
@@ -2256,9 +2267,15 @@ class OrderController extends Controller
             return redirect()->back();
         }
 
-        $subtotal    = str_replace([',', '.00'], '', Cart::instance('pos_shopping')->subtotal());
-        $discount    = Session::get('pos_discount', 0) + Session::get('product_discount', 0);
+        $subtotalRaw = Cart::instance('pos_shopping')->subtotal();
+        $subtotal    = (float) preg_replace('/[^\d.]/', '', (string) $subtotalRaw);
+        $productDiscount = $this->syncProductDiscountSession();
+        $orderDiscount   = $request->has('order_discount')
+            ? max(0, (float) $request->input('order_discount'))
+            : (float) Session::get('pos_discount', 0);
+        $discount    = $orderDiscount + $productDiscount;
         $shippingfee = ShippingCharge::find($request->area);
+        $shippingAmt = isset($shippingfee->amount) ? (float) $shippingfee->amount : 0;
 
         $customer = Customer::firstOrCreate(
             ['phone' => $request->phone],
@@ -2272,9 +2289,9 @@ class OrderController extends Controller
         );
 
         $order                  = Order::findOrFail($request->order_id);
-        $order->amount          = ($subtotal + (isset($shippingfee->amount) ? $shippingfee->amount : 0)) - $discount;
-        $order->discount        = isset($discount) ? $discount : 0;
-        $order->shipping_charge = isset($shippingfee->amount) ? $shippingfee->amount : 0;
+        $order->amount          = max(0, ($subtotal + $shippingAmt) - $discount);
+        $order->discount        = $discount;
+        $order->shipping_charge = $shippingAmt;
         $order->customer_id     = $customer->id;
         $order->order_status    = 1; // এখানে চাইলে স্টক হ্যান্ডেল করতে চাইলে handleStockChange আরও কেয়ারফুললি ব্যবহার করতে হবে
         $order->note            = $request->note;

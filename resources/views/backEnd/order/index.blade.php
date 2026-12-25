@@ -1880,16 +1880,24 @@ window.saveOrderNote = function() {
         });
     });
 
+    function getSelectedOrderIds() {
+        var ids = [];
+        $('input.checkbox:checked').each(function(){
+            var val = $(this).val();
+            if (val && ids.indexOf(val) === -1) {
+                ids.push(val);
+            }
+        });
+        return ids;
+    }
+
     // order assign
     $(document).on('submit', 'form#order_assign', function(e){
         e.preventDefault();
         var url = $(this).attr('action');
         let user_id = $('#user_id').val();
 
-        var order = $('input.checkbox:checked').map(function(){
-          return $(this).val();
-        });
-        var order_ids = order.get();
+        var order_ids = getSelectedOrderIds();
 
         if(order_ids.length == 0){
             toastr.error('Please Select An Order First !');
@@ -1929,10 +1937,7 @@ window.saveOrderNote = function() {
         $statusSelect.removeClass('is-invalid is-valid');
         $statusError.hide();
 
-        var order = $('input.checkbox:checked').map(function(){
-          return $(this).val();
-        });
-        var order_ids = order.get();
+        var order_ids = getSelectedOrderIds();
 
         // Validate orders selected FIRST
         if(order_ids.length == 0){
@@ -2017,10 +2022,7 @@ window.saveOrderNote = function() {
     $(document).on('click', '.order_delete', function(e){
         e.preventDefault();
         var url = $(this).attr('href');
-        var order = $('input.checkbox:checked').map(function(){
-          return $(this).val();
-        });
-        var order_ids = order.get();
+        var order_ids = getSelectedOrderIds();
 
         if(order_ids.length == 0){
             toastr.error('Please Select An Order First !');
@@ -2049,10 +2051,7 @@ window.saveOrderNote = function() {
     $(document).on('click', '.multi_order_print', function(e){
         e.preventDefault();
         var url = $(this).attr('href');
-        var order = $('input.checkbox:checked').map(function(){
-          return $(this).val();
-        });
-        var order_ids = order.get();
+        var order_ids = getSelectedOrderIds();
 
         if(order_ids.length == 0){
             toastr.error('Please Select Atleast One Order!');
@@ -2079,7 +2078,7 @@ window.saveOrderNote = function() {
     // label print
     $(document).on('click', '.multi_label_print', function(e){
         e.preventDefault();
-        var order_ids = $('input.checkbox:checked').map(function(){ return $(this).val(); }).get();
+        var order_ids = getSelectedOrderIds();
         if(order_ids.length == 0){ toastr.error('Please Select Atleast One Order!'); return; }
         $.ajax({
             type: 'GET',
@@ -2098,21 +2097,21 @@ window.saveOrderNote = function() {
     // multiple courier
     $(document).on('click', '.multi_order_courier', function(e){
         e.preventDefault();
-        var url = $(this).attr('href');
-        var order = $('input.checkbox:checked').map(function(){
-          return $(this).val();
-        });
-        var order_ids = order.get();
+        var $btn = $(this);
+        if ($btn.data('sending')) {
+            return;
+        }
+        var url = $btn.attr('href');
+        var order_ids = getSelectedOrderIds();
 
         if(order_ids.length == 0){
             toastr.error('Please Select An Order First !');
             return;
         }
         
-        // Show loading
-        var $btn = $(this);
+        // Show loading & prevent double-click
         var originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fe-loader"></i> Sending...');
+        $btn.data('sending', true).css('pointer-events', 'none').prop('disabled', true).html('<i class="fe-loader"></i> Sending...');
 
         $.ajax({
            type: 'GET',
@@ -2137,7 +2136,7 @@ window.saveOrderNote = function() {
                     }, 1000);
                } else {
                     toastr.error(res.message || 'Failed something wrong');
-                    $btn.prop('disabled', false).html(originalHtml);
+                    $btn.data('sending', false).css('pointer-events', '').prop('disabled', false).html(originalHtml);
                }
            },
            error: function(xhr){
@@ -2170,7 +2169,7 @@ window.saveOrderNote = function() {
                }
                
                toastr.error(errorMsg);
-               $btn.prop('disabled', false).html(originalHtml);
+               $btn.data('sending', false).css('pointer-events', '').prop('disabled', false).html(originalHtml);
            }
         });
     });
@@ -2225,10 +2224,7 @@ window.saveOrderNote = function() {
 
     // Pathao Modal Open - Set selected order IDs
     $(document).on('click', '[data-bs-target="#pathao"]', function(e){
-        var order = $('input.checkbox:checked').map(function(){
-            return $(this).val();
-        });
-        var order_ids = order.get();
+        var order_ids = getSelectedOrderIds();
         
         if(order_ids.length == 0){
             toastr.error('Please Select Atleast One Order First!');
@@ -2400,7 +2396,7 @@ window.saveOrderNote = function() {
 
     // Mobile bulk selection sync & dock toggle
     function syncMobileOrderSelections() {
-        var count = $('input.checkbox:checked').length;
+        var count = getSelectedOrderIds().length;
         $('#mobileSelectedCount').text(count);
         if (count > 0) {
             $('#mobileActionDock').addClass('active');
@@ -2414,7 +2410,7 @@ window.saveOrderNote = function() {
     });
 
     $(document).on('change', '.checkall', function() {
-        $('input.checkbox').prop('checked', $(this).is(':checked'));
+        $('.desktop-order-view input.checkbox').prop('checked', $(this).is(':checked'));
         syncMobileOrderSelections();
     });
 

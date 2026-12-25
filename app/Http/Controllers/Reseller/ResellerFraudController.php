@@ -56,33 +56,15 @@ class ResellerFraudController extends Controller
             return back()->with('error', 'Fraud API Key সেটিংস প্যানেলে সেট করা নেই');
         }
 
-        $apiUrl = "https://api.bdcourier.com/courier-check";
-        $cleanPhone = preg_replace('/[^0-9]/', '', (string) $mobile);
-        if (str_starts_with($cleanPhone, '880') && strlen($cleanPhone) === 13) {
-            $cleanPhone = substr($cleanPhone, 2);
+        $result = \App\Services\BdCourierFraudService::checkPhone((string) $mobile, $apiKey, 15);
+
+        if (($result['status'] ?? '') === 'success') {
+            $data    = $result['data'] ?? [];
+            $reports = $result['reports'] ?? [];
+
+            return view('reseller.fraud.manual_check', compact('mobile', 'data', 'reports', 'user'));
         }
 
-        try {
-            $response = Http::timeout(15)->withHeaders([
-                'Authorization' => 'Bearer ' . trim($apiKey),
-                'Content-Type'  => 'application/json',
-                'Accept'        => 'application/json',
-            ])->post($apiUrl, [
-                'phone' => $cleanPhone,
-            ]);
-
-            $res = $response->json();
-
-            if ($response->successful() && isset($res['status']) && $res['status'] === 'success') {
-                $data    = $res['data'] ?? [];
-                $reports = $res['reports'] ?? [];
-
-                return view('reseller.fraud.manual_check', compact('mobile', 'data', 'reports', 'user'));
-            } else {
-                return back()->with('error', $res['message'] ?? ('Fraud check ব্যর্থ হয়েছে (HTTP ' . $response->status() . ')'));
-            }
-        } catch (\Exception $e) {
-            return back()->with('error', 'API Error: ' . $e->getMessage());
-        }
+        return back()->with('error', $result['message'] ?? 'Fraud check ব্যর্থ হয়েছে');
     }
 }
